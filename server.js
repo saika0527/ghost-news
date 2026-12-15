@@ -14,7 +14,7 @@ const ADSENSE_PUBLISHER = process.env.ADSENSE_PUBLISHER_ID || ''; // pub-xxxx，
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || '';
 const DATA_PATH = process.env.DATA_PATH || path.join(root, 'data', 'posts.json');
-const CATEGORIES = ['政治','財經','科技','國際','社會','生活','娛樂','體育','健康','地方'];
+const CATEGORIES = ['政治','財經','科技','國際','社會','生活','娛樂','體育','健康','遊戲','地方'];
 
 function loadPosts() {
   try { return JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch {}
@@ -32,7 +32,7 @@ let posts = loadPosts();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate = iso => new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));
 const excerpt = (p,n=90) => p.body.replace(/\s+/g,' ').slice(0,n) + '…';
-const catColor = {'政治':'#b91c1c','財經':'#b45309','科技':'#1d4ed8','國際':'#0f766e','社會':'#7c2d12','生活':'#15803d','娛樂':'#be185d','體育':'#0369a1','健康':'#059669','地方':'#6d28d9'};
+const catColor = {'政治':'#b91c1c','財經':'#b45309','科技':'#1d4ed8','國際':'#0f766e','社會':'#7c2d12','生活':'#15803d','娛樂':'#be185d','體育':'#0369a1','健康':'#059669','遊戲':'#7c3aed','地方':'#6d28d9'};
 
 function cover(p, cls='cover') {
   if (p.coverImageUrl && /^https?:\/\//.test(p.coverImageUrl))
