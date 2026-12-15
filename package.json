@@ -1,0 +1,1 @@
+{"name":"deployable-ghost-news","version":"1.0.0","type":"module","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=22"},"description":"鬼點子新聞：可獨立部署的公開新聞網站，含 AdSense 版位與自動推送 API","license":"MIT"}
