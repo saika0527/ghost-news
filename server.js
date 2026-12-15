@@ -124,7 +124,13 @@ const server=http.createServer((req,res)=>{
         const b=JSON.parse(raw);
         if(!b.title||!b.body) return sendJson(res,400,{error:'需要 title 與 body'});
         const dup=posts.find(p=>(b.sourceUrl&&p.sourceUrl===b.sourceUrl)||p.title===b.title);
-        if(dup) return sendJson(res,200,{ok:true,duplicate:true,id:dup.id});
+        if(dup){
+          let changed=false;
+          if(b.coverImageUrl&&/^https?:\/\//.test(b.coverImageUrl)&&dup.coverImageUrl!==b.coverImageUrl){dup.coverImageUrl=b.coverImageUrl;changed=true;}
+          if(b.coverCredit&&dup.coverCredit!==b.coverCredit){dup.coverCredit=b.coverCredit;changed=true;}
+          if(changed) savePosts(posts);
+          return sendJson(res,200,{ok:true,duplicate:true,updated:changed,id:dup.id});
+        }
         const p={id:Math.max(0,...posts.map(x=>x.id))+1,title:String(b.title),body:String(b.body),
           category:CATEGORIES.includes(b.category)?b.category:'生活',sourceUrl:b.sourceUrl||null,
           coverCredit:b.coverCredit||null,coverImageUrl:b.coverImageUrl||null,views:0,likes:0,
