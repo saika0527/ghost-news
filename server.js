@@ -18,7 +18,10 @@ const CATEGORIES = ['政治','財經','科技','國際','社會','生活','娛�
 
 function loadPosts() {
   try { return JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch {}
-  const seed = JSON.parse(fs.readFileSync(path.join(root, 'data', 'seed.json'), 'utf8'));
+  let seed = [];
+  for (const f of [path.join(root, 'data', 'seed.json'), path.join(root, 'seed.json')]) {
+    try { seed = JSON.parse(fs.readFileSync(f, 'utf8')); break; } catch {}
+  }
   savePosts(seed); return seed;
 }
 function savePosts(posts) {
@@ -100,7 +103,7 @@ const sendJson=(res,code,obj)=>send(res,code,'application/json; charset=utf-8',J
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://x'); const pathName=decodeURIComponent(url.pathname);
   if(pathName==='/api/health') return sendJson(res,200,{ok:true,site:'ghost-news',articles:posts.length});
-  if(pathName==='/style.css') return send(res,200,'text/css; charset=utf-8',fs.readFileSync(path.join(root,'public','style.css')));
+  if(pathName==='/style.css') return send(res,200,'text/css; charset=utf-8',fs.readFileSync(fs.existsSync(path.join(root,'public','style.css')) ? path.join(root,'public','style.css') : path.join(root,'style.css')));
   if(pathName==='/robots.txt') return send(res,200,'text/plain',`User-agent: *\nAllow: /\n${SITE?`Sitemap: ${SITE}/sitemap.xml\n`:''}`);
   if(pathName==='/ads.txt') return send(res,200,'text/plain',ADSENSE_PUBLISHER?`google.com, ${ADSENSE_PUBLISHER}, DIRECT, f08c47fec0942fa0\n`:'# AdSense 審核通過後，在環境變數填 ADSENSE_PUBLISHER_ID 即自動產生\n');
   if(pathName==='/sitemap.xml'){
