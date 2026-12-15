@@ -128,6 +128,9 @@ const server=http.createServer((req,res)=>{
           let changed=false;
           if(b.coverImageUrl&&/^https?:\/\//.test(b.coverImageUrl)&&dup.coverImageUrl!==b.coverImageUrl){dup.coverImageUrl=b.coverImageUrl;changed=true;}
           if(b.coverCredit&&dup.coverCredit!==b.coverCredit){dup.coverCredit=b.coverCredit;changed=true;}
+          if(b.title&&dup.title!==b.title){dup.title=String(b.title);changed=true;}
+          if(b.body&&dup.body!==b.body){dup.body=String(b.body);changed=true;}
+          if(b.category&&CATEGORIES.includes(b.category)&&dup.category!==b.category){dup.category=b.category;changed=true;}
           if(changed) savePosts(posts);
           return sendJson(res,200,{ok:true,duplicate:true,updated:changed,id:dup.id});
         }
