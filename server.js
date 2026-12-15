@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3000', 10);
-const SITE = process.env.SITE_URL || '';
+const SITE = process.env.SITE_URL || 'https://ghostnews.tw';
 const ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || '';       // ca-pub-xxxx，審核通過後填
 const ADSENSE_PUBLISHER = process.env.ADSENSE_PUBLISHER_ID || ''; // pub-xxxx，ads.txt 用
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -49,8 +49,9 @@ function layout(title, desc, body, extraHead='') {
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">
-${SITE?`<link rel="canonical" href="${esc(SITE)}">`:''}
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="鬼點子新聞"><meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}">
+<link rel="alternate" type="application/rss+xml" title="鬼點子新聞 RSS" href="${esc(SITE)}/rss.xml">
 <link rel="stylesheet" href="/style.css">
 ${ADSENSE_CLIENT?`<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${esc(ADSENSE_CLIENT)}" crossorigin="anonymous"></script>`:''}
 ${extraHead}</head><body>
@@ -84,7 +85,8 @@ ${adSlot('首頁')}
 function articlePage(p) {
   const paras=p.body.split(/\n+/).filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('');
   const related=posts.filter(x=>x.id!==p.id&&x.category===p.category).slice(0,4);
-  const ld=JSON.stringify({'@context':'https://schema.org','@type':'NewsArticle',headline:p.title,datePublished:p.createdAt,author:{'@type':'Organization',name:'鬼點子新聞'}});
+  const ld=JSON.stringify({'@context':'https://schema.org','@type':'NewsArticle',headline:p.title,datePublished:p.createdAt,dateModified:p.createdAt,image:p.coverImageUrl||undefined,mainEntityOfPage:`${SITE}/article/${p.id}`,author:{'@type':'Organization',name:'鬼點子新聞'},publisher:{'@type':'Organization',name:'鬼點子新聞'}});
+  const shareUrl=encodeURIComponent(`${SITE}/article/${p.id}`), shareTitle=encodeURIComponent(p.title);
   return layout(`${p.title}｜鬼點子新聞`,excerpt(p,140),`
 <main class="article"><span class="tag" style="background:${catColor[p.category]||'#334155'}">${esc(p.category)}</span>
 <h1>${esc(p.title)}</h1><small class="meta">${fmtDate(p.createdAt)}・👁 ${p.views||0}・❤ <span id="likes">${p.likes||0}</span></small>
@@ -93,9 +95,14 @@ ${p.coverCredit?`<small class="credit">封面來源：${esc(p.coverCredit)}</sma
 ${adSlot('文章上方')}<div class="body">${paras}</div>${adSlot('文章下方')}
 ${p.sourceUrl?`<p class="source">原始來源：<a href="${esc(p.sourceUrl)}" rel="noopener" target="_blank">${esc(p.sourceUrl)}</a></p>`:''}
 <button class="like" onclick="fetch('/api/posts/${p.id}/like',{method:'POST'}).then(r=>r.json()).then(j=>document.getElementById('likes').textContent=j.likes)">❤ 按讚</button>
+<p class="share">分享這篇：
+<a href="https://social-plugins.line.me/lineit/share?url=${shareUrl}" target="_blank" rel="noopener">LINE</a>・
+<a href="https://www.facebook.com/sharer/sharer.php?u=${shareUrl}" target="_blank" rel="noopener">Facebook</a>・
+<a href="https://www.threads.net/intent/post?text=${shareTitle}%20${shareUrl}" target="_blank" rel="noopener">Threads</a>・
+<a href="#" onclick="navigator.clipboard&&navigator.clipboard.writeText('${SITE}/article/${p.id}');this.textContent='已複製連結';return false">複製連結</a></p>
 ${related.length?`<h2>相關新聞</h2><section class="grid">${related.map(card).join('')}</section>`:''}
 </main><script>fetch('/api/posts/${p.id}/view',{method:'POST'})</script>`,
-`<script type="application/ld+json">${ld}</script>`);
+`<link rel="canonical" href="${esc(SITE)}/article/${p.id}"><meta property="og:url" content="${esc(SITE)}/article/${p.id}"><meta property="og:type" content="article">${p.coverImageUrl?`<meta property="og:image" content="${esc(p.coverImageUrl)}"><meta name="twitter:image" content="${esc(p.coverImageUrl)}">`:''}<script type="application/ld+json">${ld}</script>`);
 }
 const send=(res,code,type,body)=>{res.writeHead(code,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer-when-downgrade'});res.end(body);};
 const sendJson=(res,code,obj)=>send(res,code,'application/json; charset=utf-8',JSON.stringify(obj));
@@ -107,8 +114,14 @@ const server=http.createServer((req,res)=>{
   if(pathName==='/robots.txt') return send(res,200,'text/plain',`User-agent: *\nAllow: /\n${SITE?`Sitemap: ${SITE}/sitemap.xml\n`:''}`);
   if(pathName==='/ads.txt') return send(res,200,'text/plain',ADSENSE_PUBLISHER?`google.com, ${ADSENSE_PUBLISHER}, DIRECT, f08c47fec0942fa0\n`:'# AdSense 審核通過後，在環境變數填 ADSENSE_PUBLISHER_ID 即自動產生\n');
   if(pathName==='/sitemap.xml'){
-    const base=SITE||''; const urls=['/',...CATEGORIES.map(c=>'/category/'+encodeURIComponent(c)),...posts.map(p=>'/article/'+p.id)];
-    return send(res,200,'application/xml',`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u=>`<url><loc>${esc(base+u)}</loc></url>`).join('')}</urlset>`);
+    const urls=['/',...CATEGORIES.map(c=>'/category/'+encodeURIComponent(c))].map(u=>`<url><loc>${esc(SITE+u)}</loc></url>`)
+      .concat(posts.map(p=>`<url><loc>${esc(SITE+'/article/'+p.id)}</loc><lastmod>${new Date(p.createdAt).toISOString()}</lastmod></url>`));
+    return send(res,200,'application/xml',`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`);
+  }
+  if(pathName==='/news-sitemap.xml'){
+    const recent=posts.filter(p=>Date.now()-new Date(p.createdAt)<48*3600*1000);
+    const items=recent.map(p=>`<url><loc>${esc(SITE+'/article/'+p.id)}</loc><news:news><news:publication><news:name>鬼點子新聞</news:name><news:language>zh-tw</news:language></news:publication><news:publication_date>${new Date(p.createdAt).toISOString()}</news:publication_date><news:title>${esc(p.title)}</news:title></news:news></url>`).join('');
+    return send(res,200,'application/xml',`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${items}</urlset>`);
   }
   if(pathName==='/rss.xml'){
     const items=[...posts].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,50)
