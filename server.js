@@ -142,6 +142,13 @@ const server=http.createServer((req,res)=>{
       }catch{ return sendJson(res,400,{error:'JSON 格式錯誤'}); }
     }); return;
   }
+  const mDel=pathName.match(/^\/api\/posts\/(\d+)$/);
+  if(mDel&&req.method==='DELETE'){
+    if(!ADMIN_TOKEN) return sendJson(res,503,{error:'尚未設定 ADMIN_TOKEN'});
+    if(req.headers.authorization!==`Bearer ${ADMIN_TOKEN}`) return sendJson(res,401,{error:'未授權'});
+    const i=posts.findIndex(x=>x.id===+mDel[1]); if(i<0) return sendJson(res,404,{error:'找不到文章'});
+    posts.splice(i,1); savePosts(posts); return sendJson(res,200,{ok:true,deleted:+mDel[1]});
+  }
   const mLike=pathName.match(/^\/api\/posts\/(\d+)\/(view|like)$/);
   if(mLike&&req.method==='POST'){
     const p=posts.find(x=>x.id===+mLike[1]); if(!p) return sendJson(res,404,{error:'找不到文章'});
