@@ -36,3 +36,33 @@ aside{background:#fff;border-radius:14px;padding:16px;height:fit-content}
 .credit{display:block;margin-top:6px}.source{word-break:break-all;color:#4b5563}
 .like{font-size:17px;padding:11px 26px;border:0;border-radius:999px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer}
 footer{background:#111827;color:#d1d5db;text-align:center;padding:28px 14px;line-height:2}
+
+/* 手機版修正：防破圖、防橫向溢出 */
+html,body{overflow-x:hidden}
+img,video,iframe{max-width:100%}
+@media(max-width:640px){
+  header{flex-wrap:wrap;padding:10px 12px;gap:8px}
+  .logo{font-size:21px}
+  .logo img{width:32px!important;height:32px!important}
+  .search{flex:1 1 100%;order:2}
+  .search input{flex:1;min-width:0;font-size:16px}
+  .search button{white-space:nowrap}
+  nav{padding:6px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav a{padding:6px 10px;font-size:15px}
+  .ticker{padding:8px 10px}
+  main{padding:12px 10px 32px}
+  .headline h1{margin:12px 14px 6px}
+  .headline p{margin:0 14px 14px}
+  .cover{height:170px}
+  .cover-big{height:52vw;min-height:180px}
+  .grid{grid-template-columns:1fr;gap:12px}
+  .card h3{font-size:17px}
+  .article h1{font-size:26px}
+  .article .body p{font-size:17px;line-height:1.85}
+  aside{padding:12px}
+  footer{padding:18px 12px;text-align:center}
+}
+@media(min-width:641px) and (max-width:900px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+}
