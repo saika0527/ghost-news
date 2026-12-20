@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -13,6 +14,22 @@ const SITE = process.env.SITE_URL || 'https://ghostnews.tw';
 const ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || '';       // ca-pub-xxxx，審核通過後填
 const ADSENSE_PUBLISHER = process.env.ADSENSE_PUBLISHER_ID || ''; // pub-xxxx，ads.txt 用
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+
+const LINE_ID = process.env.LINE_LOGIN_CHANNEL_ID || '';
+const LINE_SECRET = process.env.LINE_LOGIN_CHANNEL_SECRET || '';
+const LINE_CB = SITE + '/auth/line/callback';
+const SESSION_KEY = (process.env.ADMIN_TOKEN || 'ghost') + '-line-session';
+function signSession(u){ const data=Buffer.from(JSON.stringify(u)).toString('base64url'); const sig=crypto.createHmac('sha256',SESSION_KEY).update(data).digest('base64url'); return data+'.'+sig; }
+function readSession(req){ try{ const m=(req.headers.cookie||'').match(/gn_session=([^;]+)/); if(!m) return null; const [data,sig]=decodeURIComponent(m[1]).split('.'); const exp=crypto.createHmac('sha256',SESSION_KEY).update(data).digest('base64url'); if(sig!==exp) return null; return JSON.parse(Buffer.from(data,'base64url').toString()); }catch{ return null; } }
+function commentSection(p, user){
+  const comments=(p.comments||[]);
+  const list=comments.map(c=>`<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #e5e7eb">${c.picture?`<img src="${esc(c.picture)}" style="width:36px;height:36px;border-radius:50%" alt="">`:'<span style="font-size:24px">👻</span>'}<div><b>${esc(c.name||'讀者')}</b> <small style="color:#6b7280">${fmtDate(c.at)}</small><p style="margin:4px 0;line-height:1.6">${esc(c.text)}</p></div></div>`).join('');
+  let box='';
+  if(!LINE_ID||!LINE_SECRET) box='<p style="color:#6b7280">LINE 留言功能設定中，站長完成 LINE 登入設定後開放。</p>';
+  else if(user) box=`<form method="POST" action="/article/${p.id}/comment"><p>以 ${esc(user.name)} 的 LINE 身分留言（<a href="/auth/logout?back=/article/${p.id}">登出</a>）</p><textarea name="text" required maxlength="500" rows="3" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px;font-size:16px" placeholder="寫下你的看法…"></textarea><button style="margin-top:8px;padding:10px 22px;border:0;border-radius:999px;background:#06c755;color:#fff;font-weight:700">送出留言</button></form>`;
+  else box=`<a href="/auth/line?back=/article/${p.id}" style="display:inline-block;padding:11px 24px;border-radius:999px;background:#06c755;color:#fff;font-weight:700">用 LINE 登入留言</a><p style="color:#6b7280;font-size:14px">登入只取得你的 LINE 顯示名稱與頭像，不會取得密碼。</p>`;
+  return `<section style="margin-top:28px"><h2>💬 留言（${comments.length}）</h2>${list||'<p style="color:#6b7280">還沒有留言，來搶頭香。</p>'}${box}</section>`;
+}
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || '';
 const DATA_PATH = process.env.DATA_PATH || path.join(root, 'data', 'posts.json');
 const CATEGORIES = ['政治','財經','科技','國際','社會','生活','娛樂','體育','健康','遊戲','地方'];
@@ -83,7 +100,7 @@ ${adSlot('首頁')}
 <aside><h2>🔥 熱門排行</h2><ol class="hot">${hot.map(p=>`<li><a href="/article/${p.id}">${esc(p.title)}</a><small>👁 ${p.views||0}</small></li>`).join('')}</ol>${adSlot('側欄')}</aside></div>
 </main>`);
 }
-function articlePage(p) {
+function articlePage(p, user) {
   const paras=p.body.split(/\n+/).filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('');
   const related=posts.filter(x=>x.id!==p.id&&x.category===p.category).slice(0,4);
   const ld=JSON.stringify({'@context':'https://schema.org','@type':'NewsArticle',headline:p.title,datePublished:p.createdAt,dateModified:p.createdAt,image:p.coverImageUrl||undefined,mainEntityOfPage:`${SITE}/article/${p.id}`,author:{'@type':'Organization',name:'鬼點子新聞'},publisher:{'@type':'Organization',name:'鬼點子新聞'}});
@@ -101,6 +118,7 @@ ${p.sourceUrl?`<p class="source">原始來源：<a href="${esc(p.sourceUrl)}" re
 <a href="https://www.facebook.com/sharer/sharer.php?u=${shareUrl}" target="_blank" rel="noopener">Facebook</a>・
 <a href="https://www.threads.net/intent/post?text=${shareTitle}%20${shareUrl}" target="_blank" rel="noopener">Threads</a>・
 <a href="#" onclick="navigator.clipboard&&navigator.clipboard.writeText('${SITE}/article/${p.id}');this.textContent='已複製連結';return false">複製連結</a></p>
+${commentSection(p,user)}
 ${related.length?`<h2>相關新聞</h2><section class="grid">${related.map(card).join('')}</section>`:''}
 </main><script>fetch('/api/posts/${p.id}/view',{method:'POST'})</script>`,
 `<link rel="canonical" href="${esc(SITE)}/article/${p.id}"><meta property="og:url" content="${esc(SITE)}/article/${p.id}"><meta property="og:type" content="article">${p.coverImageUrl?`<meta property="og:image" content="${esc(p.coverImageUrl)}"><meta name="twitter:image" content="${esc(p.coverImageUrl)}">`:''}<script type="application/ld+json">${ld}</script>`);
@@ -108,7 +126,7 @@ ${related.length?`<h2>相關新聞</h2><section class="grid">${related.map(card)
 const send=(res,code,type,body)=>{res.writeHead(code,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer-when-downgrade'});res.end(body);};
 const sendJson=(res,code,obj)=>send(res,code,'application/json; charset=utf-8',JSON.stringify(obj));
 
-const server=http.createServer((req,res)=>{
+const server=http.createServer(async (req,res)=>{
   const url=new URL(req.url,'http://x'); const pathName=decodeURIComponent(url.pathname);
   if(pathName==='/favicon.png'||pathName==='/favicon.ico'||pathName==='/apple-touch-icon.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=86400'});return res.end(Buffer.from(FAVICON_B64,'base64'));}
   if(pathName==='/api/health') return sendJson(res,200,{ok:true,site:'ghost-news',articles:posts.length});
@@ -170,6 +188,42 @@ const server=http.createServer((req,res)=>{
     if(mLike[2]==='view') p.views=(p.views||0)+1; else p.likes=(p.likes||0)+1;
     savePosts(posts); return sendJson(res,200,{views:p.views,likes:p.likes});
   }
+
+  if(pathName==='/auth/line'){
+    if(!LINE_ID||!LINE_SECRET) return send(res,503,'text/html; charset=utf-8',layout('留言設定中｜鬼點子新聞','', '<main><h1>LINE 留言設定中</h1><p>站長尚未完成 LINE 登入設定。</p></main>'));
+    const state=crypto.randomBytes(12).toString('hex'); const back=url.searchParams.get('back')||'/';
+    const auth='https://access.line.me/oauth2/v2.1/authorize?response_type=code&client_id='+LINE_ID+'&redirect_uri='+encodeURIComponent(LINE_CB)+'&state='+state+'&scope=profile&nonce='+state;
+    res.writeHead(302,{Location:auth,'Set-Cookie':['gn_state='+state+'; Path=/; HttpOnly; Max-Age=600; SameSite=Lax','gn_back='+encodeURIComponent(back)+'; Path=/; HttpOnly; Max-Age=600; SameSite=Lax']}); return res.end();
+  }
+  if(pathName==='/auth/line/callback'){
+    try{
+      const code=url.searchParams.get('code'); const state=url.searchParams.get('state');
+      const mState=(req.headers.cookie||'').match(/gn_state=([^;]+)/); const mBack=(req.headers.cookie||'').match(/gn_back=([^;]+)/);
+      if(!code||!mState||state!==mState[1]) throw new Error('state');
+      const body=new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:LINE_CB,client_id:LINE_ID,client_secret:LINE_SECRET});
+      const tr=await fetch('https://api.line.me/oauth2/v2.1/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+      const tj=await tr.json(); if(!tj.access_token) throw new Error('token');
+      const pr=await fetch('https://api.line.me/v2/profile',{headers:{Authorization:'Bearer '+tj.access_token}});
+      const pj=await pr.json(); if(!pj.userId) throw new Error('profile');
+      const sess=signSession({id:pj.userId,name:pj.displayName||'LINE 讀者',picture:pj.pictureUrl||''});
+      const back=mBack?decodeURIComponent(mBack[1]):'/';
+      res.writeHead(302,{Location:back.startsWith('/')?back:'/', 'Set-Cookie':'gn_session='+encodeURIComponent(sess)+'; Path=/; HttpOnly; Max-Age=2592000; SameSite=Lax'}); return res.end();
+    }catch{ return send(res,400,'text/html; charset=utf-8',layout('登入失敗｜鬼點子新聞','', '<main><h1>LINE 登入失敗</h1><p>請回文章頁重新點一次登入留言。</p></main>')); }
+  }
+  if(pathName==='/auth/logout'){ res.writeHead(302,{Location:url.searchParams.get('back')||'/','Set-Cookie':'gn_session=; Path=/; Max-Age=0'}); return res.end(); }
+  const mComment=pathName.match(/^\/article\/(\d+)\/comment$/);
+  if(mComment&&req.method==='POST'){
+    const user=readSession(req); const p=posts.find(x=>x.id===+mComment[1]);
+    if(!p) return send(res,404,'text/html; charset=utf-8','找不到文章');
+    if(!user){ res.writeHead(302,{Location:'/auth/line?back=/article/'+p.id}); return res.end(); }
+    let raw=''; req.on('data',c=>raw+=c); req.on('end',()=>{
+      const text=(new URLSearchParams(raw).get('text')||'').trim().slice(0,500);
+      if(text){ p.comments=p.comments||[]; const now=Date.now();
+        const recent=p.comments.filter(c=>c.uid===user.id&&now-new Date(c.at).getTime()<60000).length;
+        if(recent<3){ p.comments.push({uid:user.id,name:user.name,picture:user.picture,text,at:new Date().toISOString()}); savePosts(posts); } }
+      res.writeHead(302,{Location:'/article/'+p.id}); res.end();
+    }); return;
+  }
   if(pathName==='/') return send(res,200,'text/html; charset=utf-8',homePage());
   const mCat=pathName.match(/^\/category\/(.+)$/);
   if(mCat){ const list=posts.filter(p=>p.category===mCat[1]);
@@ -177,7 +231,7 @@ const server=http.createServer((req,res)=>{
   const mArt=pathName.match(/^\/article\/(\d+)$/);
   if(mArt){ const p=posts.find(x=>x.id===+mArt[1]);
     if(!p) return send(res,404,'text/html; charset=utf-8',layout('找不到文章｜鬼點子新聞','', '<main><h1>找不到這篇文章</h1><p><a href="/">回首頁</a></p></main>'));
-    return send(res,200,'text/html; charset=utf-8',articlePage(p)); }
+    return send(res,200,'text/html; charset=utf-8',articlePage(p, readSession(req))); }
   if(pathName==='/search'){ const q=(url.searchParams.get('q')||'').trim();
     const list=q?posts.filter(p=>p.title.includes(q)||p.body.includes(q)):[];
     return send(res,200,'text/html; charset=utf-8',layout(`搜尋「${q}」｜鬼點子新聞`,'',`<main><h1>搜尋「${esc(q)}」</h1><section class="grid">${list.map(card).join('')||'<p>沒有找到相關新聞。</p>'}</section></main>`)); }
