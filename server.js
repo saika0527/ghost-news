@@ -84,7 +84,7 @@ function card(p) {
   return `<article class="card"><a href="/article/${p.id}">${cover(p)}<div class="card-body">
 <span class="tag" style="background:${catColor[p.category]||'#334155'}">${esc(p.category)}</span>
 <h3>${esc(p.title)}</h3><p>${esc(excerpt(p))}</p>
-<small>${fmtDate(p.createdAt)}・👁 ${p.views||0}・❤ ${p.likes||0}</small></div></a></article>`;
+<small>${fmtDate(p.createdAt)}・❤ ${p.likes||0}</small></div></a></article>`;
 }
 function homePage() {
   const sorted=[...posts].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
@@ -97,7 +97,7 @@ function homePage() {
 ${head?`<section class="headline"><a href="/article/${head.id}">${cover(head,'cover cover-big')}<h1>${esc(head.title)}</h1><p>${esc(excerpt(head,160))}</p></a></section>`:''}
 ${adSlot('首頁')}
 <div class="cols"><section class="grid">${sorted.slice(1).map(card).join('')||'<p>尚無文章</p>'}</section>
-<aside><h2>🔥 熱門排行</h2><ol class="hot">${hot.map(p=>`<li><a href="/article/${p.id}">${esc(p.title)}</a><small>👁 ${p.views||0}</small></li>`).join('')}</ol>${adSlot('側欄')}</aside></div>
+<aside><h2>🔥 熱門排行</h2><ol class="hot">${hot.map(p=>`<li><a href="/article/${p.id}">${esc(p.title)}</a></li>`).join('')}</ol>${adSlot('側欄')}</aside></div>
 </main>`);
 }
 function articlePage(p, user) {
@@ -107,7 +107,7 @@ function articlePage(p, user) {
   const shareUrl=encodeURIComponent(`${SITE}/article/${p.id}`), shareTitle=encodeURIComponent(p.title);
   return layout(`${p.title}｜鬼點子新聞`,excerpt(p,140),`
 <main class="article"><span class="tag" style="background:${catColor[p.category]||'#334155'}">${esc(p.category)}</span>
-<h1>${esc(p.title)}</h1><small class="meta">${fmtDate(p.createdAt)}・👁 ${p.views||0}・❤ <span id="likes">${p.likes||0}</span></small>
+<h1>${esc(p.title)}</h1><small class="meta">${fmtDate(p.createdAt)}・❤ <span id="likes">${p.likes||0}</span></small>
 ${cover(p,'cover cover-big')}
 ${p.coverCredit?`<small class="credit">封面來源：${esc(p.coverCredit)}</small>`:''}
 ${adSlot('文章上方')}<div class="body">${paras}</div>${adSlot('文章下方')}
